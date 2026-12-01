@@ -2,6 +2,16 @@
 
 Refresh http://127.0.0.1:8787 after an update. Open Gemini settings below the chat to save your key and model. Start the app later with Start Benny.cmd (Windows) or sh start.sh (Pi).
 
+## Voice providers
+
+Conversation is always Gemini, but the speaking voice can be switched in Voice settings (or with environment variables). Piper stays installed, so switching back is instant.
+
+- **Piper** (default when a model is present): offline, free, runs on the Pi.
+- **Google Neural2**: cloud, more natural. Paste a Google Text-to-Speech API key in Voice settings (or set `GOOGLE_TTS_API_KEY`) and choose Google Neural2. The key's project needs billing enabled and the Text-to-Speech API enabled. Voice name defaults to `en-US-Neural2-F`; change it in Voice settings or with `GOOGLE_TTS_VOICE`.
+- **Browser voice**: uses an installed system English voice.
+
+Force a provider at startup with `BENNY_TTS=piper`, `BENNY_TTS=google` or `BENNY_TTS=browser`. Keys are stored in `.benny-settings.json` and never returned to the browser. Google text-to-speech sends reply text to Google; Piper does not.
+
 Gemini is the only conversation provider. The Benny system prompt and exact opening greeting are in dialogue.mjs. Replies display and speak directly, without an approval step. There are no canned replies, local language model, provider selector or dialogue fallback. API errors are shown as errors. Google safety settings remain enabled.
 
 Vosk microphone recognition and Piper speech output remain local and independent of the conversation provider. Record, click Finish, review the transcript, then Send. Stop / mute halts playback and recording. New chat clears the session. Conversation text and recent history are sent to Google; recordings are not. No transcripts or recordings are deliberately saved by this app. Gemini needs internet and uses your project's quotas and pricing.
