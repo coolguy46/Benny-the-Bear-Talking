@@ -19,9 +19,9 @@ Windows PowerShell:
 Pi/Linux:
 
 ```sh
-../.venv/bin/python -m piper.download_voices en_US-lessac-medium
+../.venv/bin/python -m piper.download_voices en_US-lessac-high
 ```
 
-Keep `en_US-lessac-medium.onnx` and `en_US-lessac-medium.onnx.json` together in this directory. Restart the app. Both launchers detect these standard names. For other locations, set `BENNY_VOSK_MODEL` and `BENNY_PIPER_MODEL`.
+Keep the `.onnx` and `.onnx.json` files together in this directory. Both launchers prefer `en_US-lessac-high`, then fall back to `en_US-lessac-medium`. For other locations, set `BENNY_VOSK_MODEL` and `BENNY_PIPER_MODEL`.
 
-Check your selected voice's model card and dataset license before using or redistributing it: https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium. Piper documentation: https://github.com/OHF-Voice/piper1-gpl.
+Check your selected voice's model card and dataset license before using or redistributing it: https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/high. Piper documentation: https://github.com/OHF-Voice/piper1-gpl.

@@ -1,7 +1,7 @@
 import {setTimeout as delay} from 'node:timers/promises';
 const retryStatuses=[500,502,503,504],categories=['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'];
 const descriptions={400:'Check the key and model name.',401:'API key rejected.',403:'API access denied. Check the key and project permissions.',404:'Model not available. Change the model name.',429:'Quota or rate limit reached.',500:'Google had a temporary problem after automatic retries. Please try again shortly.',502:'Google is temporarily unavailable after automatic retries. Please try again shortly.',503:'Google is temporarily busy after automatic retries. Please try again shortly.',504:'Google did not respond after automatic retries. Please try again shortly.'};
-function payload(messages){return {systemInstruction:{parts:[{text:messages[0].content}]},contents:messages.slice(1).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.6,maxOutputTokens:350,thinkingConfig:{thinkingBudget:0}},safetySettings:categories.map(category=>({category,threshold:'BLOCK_LOW_AND_ABOVE'}))};}
+function payload(messages){return {systemInstruction:{parts:[{text:messages[0].content}]},contents:messages.slice(1).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.6,maxOutputTokens:2048,thinkingConfig:{thinkingBudget:128}},safetySettings:categories.map(category=>({category,threshold:'BLOCK_LOW_AND_ABOVE'}))};}
 function base(message){return message.startsWith('Gemini')||message.startsWith('Add a Gemini')?message:null;}
 export function geminiError(e){return e.name==='TimeoutError'?'Gemini timed out. Please retry.':base(e.message)||'Gemini connection failed. Please retry.';}
 async function connect({key,model,messages,fetchImpl=fetch,sleepImpl=delay,url}){
@@ -63,5 +63,6 @@ export async function* geminiStream({key,model,messages,fetchImpl=fetch,sleepImp
   for(const part of candidate?.content?.parts||[])if(!part.thought&&typeof part.text==='string'&&part.text){emitted=true;yield part.text;}
   }
  }
+ if(finish&&finish!=='STOP')throw Error('Gemini blocked or did not complete the reply.');
  if(!emitted)throw Error(finish&&finish!=='STOP'?'Gemini blocked or did not complete the reply.':'Gemini returned no text.');
 }

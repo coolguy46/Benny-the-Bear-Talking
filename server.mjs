@@ -6,6 +6,7 @@ import {VoiceClient} from './voice-client.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {geminiStream,geminiError} from './gemini.mjs';
 import {googleSpeak,googleTtsError} from './tts-google.mjs';
+import {geminiSpeak,geminiTtsError} from './tts-gemini.mjs';
 import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {greeting, prompt} from './dialogue.mjs';
@@ -20,11 +21,15 @@ const settingsPath=process.env.BENNY_SETTINGS_FILE||root+'.benny-settings.json';
 let saved={};try{saved=JSON.parse(await readFile(settingsPath,'utf8'));}catch(e){if(e.code!=='ENOENT')console.error('Could not read Benny settings. Using environment settings.');}
 let geminiKey=process.env.GEMINI_API_KEY||saved.geminiKey||'';
 let geminiModel=process.env.GEMINI_MODEL||saved.geminiModel||'gemini-3.1-flash-lite';
-let ttsProvider=process.env.BENNY_TTS||saved.ttsProvider||(process.env.BENNY_PIPER_MODEL?'piper':(process.env.GOOGLE_TTS_API_KEY||saved.googleTtsKey?'google':'browser'));
-if(!['piper','google','browser'].includes(ttsProvider))ttsProvider='piper';
+let ttsProvider=process.env.BENNY_TTS||saved.ttsProvider||(geminiKey?'gemini':(process.env.BENNY_PIPER_MODEL?'piper':(process.env.GOOGLE_TTS_API_KEY||saved.googleTtsKey?'google':'browser')));
+if(!['gemini','piper','google','browser'].includes(ttsProvider))ttsProvider='gemini';
+let geminiTtsModel=process.env.GEMINI_TTS_MODEL||saved.geminiTtsModel||'gemini-3.1-flash-tts-preview';
+let geminiTtsVoice=process.env.GEMINI_TTS_VOICE||saved.geminiTtsVoice||'Kore';
 let googleTtsKey=process.env.GOOGLE_TTS_API_KEY||saved.googleTtsKey||'';
 let googleTtsVoice=process.env.GOOGLE_TTS_VOICE||saved.googleTtsVoice||'en-US-Neural2-F';
-function ttsStatus(){const active=ttsProvider==='piper'?(process.env.BENNY_PIPER_MODEL?'piper':'browser'):ttsProvider==='google'?(googleTtsKey?'google':'browser'):'browser';return {voice:active,ttsProvider,googleTtsVoice,googleTtsConfigured:!!googleTtsKey};}
+let geminiTtsBlockedUntil=0;
+async function piperFallback(text){if(!process.env.BENNY_PIPER_MODEL)return null;try{return await voiceClient.speak(text);}catch{return null;}}
+function ttsStatus(){const active=ttsProvider==='gemini'?(geminiKey?'gemini':'browser'):ttsProvider==='piper'?(process.env.BENNY_PIPER_MODEL?'piper':'browser'):ttsProvider==='google'?(googleTtsKey?'google':'browser'):'browser';return {voice:active,ttsProvider,geminiTtsVoice,geminiTtsModel,geminiTtsConfigured:!!geminiKey,googleTtsVoice,googleTtsConfigured:!!googleTtsKey};}
 function publicSettings(){return {geminiConfigured:!!geminiKey,geminiModel,...ttsStatus()};}
 
 const sessions=new Map();
@@ -54,20 +59,32 @@ export const server=http.createServer(async(req,res)=>{try{
   if(typeof b.model!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(b.model))throw Error('Invalid Gemini model name');
   nextGeminiKey=b.removeKey?'':b.key.trim()||geminiKey;nextGeminiModel=b.model;
  }
- let nextProvider=ttsProvider,nextVoice=googleTtsVoice,nextGoogleKey=googleTtsKey;
- if('ttsProvider'in b){if(!['piper','google','browser'].includes(b.ttsProvider))throw Error('Invalid voice provider');nextProvider=b.ttsProvider;}
+ let nextProvider=ttsProvider,nextVoice=googleTtsVoice,nextGoogleKey=googleTtsKey,nextGeminiVoice=geminiTtsVoice,nextGeminiTtsModel=geminiTtsModel;
+ if('ttsProvider'in b){if(!['gemini','piper','google','browser'].includes(b.ttsProvider))throw Error('Invalid voice provider');nextProvider=b.ttsProvider;}
  if('googleTtsKey'in b){if(typeof b.googleTtsKey!=='string'||b.googleTtsKey.length>500||/[\r\n]/.test(b.googleTtsKey))throw Error('Invalid Google TTS key');nextGoogleKey=b.removeTtsKey?'':b.googleTtsKey.trim()||googleTtsKey;}
  if('googleTtsVoice'in b){if(typeof b.googleTtsVoice!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(b.googleTtsVoice))throw Error('Invalid Google voice name');nextVoice=b.googleTtsVoice;}
- try{await writeFile(settingsPath,JSON.stringify({geminiKey:nextGeminiKey,geminiModel:nextGeminiModel,ttsProvider:nextProvider,googleTtsKey:nextGoogleKey,googleTtsVoice:nextVoice},null,2),{mode:0o600});}catch{throw Error('Could not save local settings. Check folder permissions.');}
- geminiKey=nextGeminiKey;geminiModel=nextGeminiModel;ttsProvider=nextProvider;googleTtsKey=nextGoogleKey;googleTtsVoice=nextVoice;
+ if('geminiTtsVoice'in b){if(typeof b.geminiTtsVoice!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(b.geminiTtsVoice))throw Error('Invalid Gemini voice name');nextGeminiVoice=b.geminiTtsVoice;}
+ if('geminiTtsModel'in b){if(typeof b.geminiTtsModel!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(b.geminiTtsModel))throw Error('Invalid Gemini TTS model name');nextGeminiTtsModel=b.geminiTtsModel;}
+ try{await writeFile(settingsPath,JSON.stringify({geminiKey:nextGeminiKey,geminiModel:nextGeminiModel,ttsProvider:nextProvider,geminiTtsModel:nextGeminiTtsModel,geminiTtsVoice:nextGeminiVoice,googleTtsKey:nextGoogleKey,googleTtsVoice:nextVoice},null,2),{mode:0o600});}catch{throw Error('Could not save local settings. Check folder permissions.');}
+ geminiKey=nextGeminiKey;geminiModel=nextGeminiModel;ttsProvider=nextProvider;geminiTtsModel=nextGeminiTtsModel;geminiTtsVoice=nextGeminiVoice;googleTtsKey=nextGoogleKey;googleTtsVoice=nextVoice;
  return json(res,publicSettings());
  }
  const s=session(b.session);
  if(path==='/api/reset'){s.history=[{role:'assistant',content:greeting}];s.spoken.clear();return json(res,issue(s,greeting,'greeting'));}
-  if(path==='/api/tts'){const text=s.spoken.get(b.id);if(!text)throw Error('Reply expired');const active=ttsStatus().voice;
-   if(active==='piper'){const wav=await voiceClient.speak(text);res.setHeader('Content-Type','audio/wav');return res.end(wav);}
-   if(active==='google'){try{const {audio,contentType}=await googleSpeak({key:googleTtsKey,text,voice:googleTtsVoice});res.setHeader('Content-Type',contentType);return res.end(audio);}catch(e){return json(res,{error:googleTtsError(e)},502);}}
-   throw Error('No speech voice is configured. Choose Piper or Google Neural2 in Voice settings.');}
+    if(path==='/api/tts'){const text=s.spoken.get(b.id);if(!text)throw Error('Reply expired');const active=ttsStatus().voice;
+     if(active==='gemini'){
+      if(Date.now()<geminiTtsBlockedUntil){const wav=await piperFallback(text);if(wav){res.setHeader('X-Benny-Voice','piper');res.setHeader('Content-Type','audio/wav');return res.end(wav);}}
+      try{const {audio,contentType}=await geminiSpeak({key:geminiKey,text,voice:geminiTtsVoice,model:geminiTtsModel});res.setHeader('Content-Type',contentType);return res.end(audio);}
+      catch(e){
+       if(/429|quota|rate limit/i.test(e.message))geminiTtsBlockedUntil=Date.now()+60000;
+       const wav=await piperFallback(text);
+       if(wav){res.setHeader('X-Benny-Voice','piper');res.setHeader('Content-Type','audio/wav');return res.end(wav);}
+       return json(res,{error:geminiTtsError(e)},502);
+      }
+     }
+     if(active==='piper'){const wav=await voiceClient.speak(text);res.setHeader('Content-Type','audio/wav');return res.end(wav);}
+     if(active==='google'){try{const {audio,contentType}=await googleSpeak({key:googleTtsKey,text,voice:googleTtsVoice});res.setHeader('Content-Type',contentType);return res.end(audio);}catch(e){return json(res,{error:googleTtsError(e)},502);}}
+     throw Error('No speech voice is configured. Choose Gemini, Piper or Google Neural2 in Voice settings.');}
  if(path==='/api/transcribe'){if(!process.env.BENNY_VOSK_MODEL)throw Error('Set up Vosk first (README)');if(typeof b.audio!=='string'||b.audio.length>1800000)throw Error('Recording too long');return json(res,{text:(await sttClient.request({audio:b.audio})).text});}
  if(path==='/api/chat'){
  if(s.busy)return json(res,{error:'Benny is already thinking'},409);

@@ -6,11 +6,12 @@ Refresh http://127.0.0.1:8787 after an update. Open Gemini settings below the ch
 
 Conversation is always Gemini, but the speaking voice can be switched in Voice settings (or with environment variables). Piper stays installed, so switching back is instant.
 
-- **Piper** (default when a model is present): offline, free, runs on the Pi.
+- **Gemini TTS** (default when a Gemini key is present): cloud, natural speech using the same Gemini API key. Model defaults to `gemini-3.1-flash-tts-preview` and voice to `Kore`; change them with `GEMINI_TTS_MODEL` / `GEMINI_TTS_VOICE` or in Voice settings.
+- **Piper**: offline, free, runs on the Pi. Kept intact so you can switch back at any time.
 - **Google Neural2**: cloud, more natural. Paste a Google Text-to-Speech API key in Voice settings (or set `GOOGLE_TTS_API_KEY`) and choose Google Neural2. The key's project needs billing enabled and the Text-to-Speech API enabled. Voice name defaults to `en-US-Neural2-F`; change it in Voice settings or with `GOOGLE_TTS_VOICE`.
 - **Browser voice**: uses an installed system English voice.
 
-Force a provider at startup with `BENNY_TTS=piper`, `BENNY_TTS=google` or `BENNY_TTS=browser`. Keys are stored in `.benny-settings.json` and never returned to the browser. Google text-to-speech sends reply text to Google; Piper does not.
+Force a provider at startup with `BENNY_TTS=gemini`, `BENNY_TTS=piper`, `BENNY_TTS=google` or `BENNY_TTS=browser`. Keys are stored in `.benny-settings.json` and never returned to the browser. Gemini and Google text-to-speech send reply text to Google; Piper does not.
 
 Gemini is the only conversation provider. The Benny system prompt and exact opening greeting are in dialogue.mjs. Replies display and speak directly, without an approval step. There are no canned replies, local language model, provider selector or dialogue fallback. API errors are shown as errors. Google safety settings remain enabled.
 
