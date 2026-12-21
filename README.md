@@ -29,7 +29,7 @@ Keys are saved in the local plaintext .benny-settings.json file, excluded by .gi
 
 This is adult testing only. Check Groq's terms and your account eligibility before classroom use. The prompt does not guarantee safe or accurate answers.
 
-For optional local voice, install Python 3.11 or 3.12, create a virtual environment, and download the models as described below. The launchers detect the virtual environment and models automatically. Live microphone/speaker quality needs a hands-on check. There is no physical mouth driver because hardware has not been chosen; the screen animation is a simulation.
+For optional local voice, install Python 3.11 or 3.12, create a virtual environment, and download the models as described below. The launchers detect the virtual environment and models automatically. Live microphone/speaker quality needs a hands-on check. The server drives Benny's body relay (GPIO 5) and mouth relay (GPIO 6) through `motors.py` using the system Python's `gpiozero`, flapping the mouth while a reply is being spoken. Set `BENNY_MOTOR_PYTHON` to use a different Python; if `gpiozero` is unavailable the motors are skipped.
 
 For Raspberry Pi 4, use 64-bit Raspberry Pi OS, Node.js 22+, Python, a USB microphone and speakers. Copy this folder without the key settings file or Windows runtimes. Create a fresh Pi virtual environment:
 

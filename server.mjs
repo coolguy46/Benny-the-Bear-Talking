@@ -18,6 +18,9 @@ const voiceClient=new VoiceClient(python,[root+'voice.py','serve'],{cwd:root,env
 if(process.env.BENNY_PIPER_MODEL)voiceClient.start();
 const sttClient=new VoiceClient(python,[root+'voice.py','listen-serve'],{cwd:root,env:{...process.env,PYTHONUTF8:'1'}});
 if(process.env.BENNY_VOSK_MODEL)sttClient.start();
+const motorPython=process.env.BENNY_MOTOR_PYTHON||(process.platform==='win32'?'python':'python3');
+const motorClient=new VoiceClient(motorPython,[root+'motors.py'],{cwd:root,env:{...process.env,PYTHONUTF8:'1'}});
+motorClient.start();
 const settingsPath=process.env.BENNY_SETTINGS_FILE||root+'.benny-settings.json';
 let saved={};try{saved=JSON.parse(await readFile(settingsPath,'utf8'));}catch(e){if(e.code!=='ENOENT')console.error('Could not read Benny settings. Using environment settings.');}
 let groqKey=process.env.GROQ_API_KEY||saved.groqKey||'';
@@ -95,6 +98,11 @@ export const server=http.createServer(async(req,res)=>{try{
   if(!process.env.BENNY_VOSK_MODEL)throw Error('Add a Groq API key in Groq settings, or set up Vosk first (README)');
   return json(res,{text:(await sttClient.request({audio:b.audio})).text});
  }
+ if(path==='/api/motor'){
+  if(!['talk','body','mouth'].includes(b.action))throw Error('Invalid motor action');
+  try{await motorClient.request({action:b.action,on:!!b.on});}catch(e){return json(res,{error:e.message},503);}
+  return json(res,{ok:true});
+ }
  if(path==='/api/chat'){
  if(s.busy)return json(res,{error:'Benny is already thinking'},409);
  if(typeof b.text!=='string'||!b.text.trim()||b.text.length>500)throw Error('Use 1-500 characters');
@@ -126,4 +134,4 @@ export const server=http.createServer(async(req,res)=>{try{
  return json(res,{error:'Not found'},404);
  }catch(e){json(res,{error:e.message||'Request failed'},400);}});
 server.listen(port,'127.0.0.1',()=>console.log(`Benny is ready: http://127.0.0.1:${port}\nKeep this window open. Ctrl+C stops Benny. No transcripts are saved.`));
-function shutdown(){voiceClient.stop();sttClient.stop();server.close();process.exit(0);}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
+function shutdown(){voiceClient.stop();sttClient.stop();motorClient.stop();server.close();process.exit(0);}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
